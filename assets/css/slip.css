@@ -1,0 +1,255 @@
+:root {
+    --bg: #0f0c0a;
+    --panel: #1c1714;
+    --panel-2: #261f1a;
+    --line: #2e2622;
+    --tan: #c4946a;
+    --tan-2: #e0b98f;
+    --ink: #f6efe8;
+    --mute: #a39a92;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body.slip-page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 40px 16px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+}
+
+.slip {
+    width: min(440px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 26px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+}
+
+.slip h2 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 34px;
+    font-weight: 400;
+    color: var(--tan);
+    text-align: center;
+}
+
+.addr {
+    margin-top: -6px;
+    color: var(--mute);
+    font-size: 13px;
+    text-align: center;
+}
+
+.slip h4 {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--mute);
+}
+
+.order-box {
+    height: 130px;
+    border-radius: 16px;
+    background: var(--panel-2);
+    display: grid;
+    place-items: center;
+    text-align: center;
+}
+
+.no {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 64px;
+    line-height: 1;
+    color: var(--tan);
+}
+
+.date {
+    margin-top: 6px;
+    color: var(--mute);
+    font-size: 13px;
+}
+
+.items {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.line {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.line small {
+    display: block;
+    margin-top: 4px;
+    color: var(--mute);
+    font-size: 13px;
+}
+
+.price {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.total .amount {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 28px;
+    color: var(--tan);
+}
+
+.eta {
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--panel-2);
+    font-size: 14px;
+    text-align: center;
+}
+
+.eta b { color: var(--tan); }
+
+.pay {
+    color: var(--mute);
+    font-size: 13px;
+    text-align: center;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 28px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--tan);
+    color: #1a120c;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 10px 30px rgba(196, 148, 106, .25);
+    transition: background .2s ease, transform .2s ease;
+}
+
+.btn:hover {
+    background: var(--tan-2);
+    transform: translateY(-2px);
+}
+
+.btn.ghost {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: none;
+}
+
+.btn.ghost:hover {
+    background: var(--panel-2);
+    color: var(--ink);
+}
+
+@page {
+    size: 58mm auto;
+    margin: 0;
+}
+
+@media print {
+    body.slip-page {
+        display: block;
+        min-height: 0;
+        padding: 0;
+        background: #fff;
+        color: #000;
+        font-family: 'Courier New', monospace;
+        font-size: 11px;
+    }
+    .slip {
+        width: 58mm;
+        padding: 2mm;
+        gap: 6px;
+        background: none;
+        border: 0;
+        border-radius: 0;
+    }
+    .slip h2 {
+        font-family: 'Courier New', monospace;
+        font-size: 14px;
+        font-weight: 700;
+        color: #000;
+    }
+    .addr, .date, .pay, .eta, .line small, .slip h4 {
+        color: #000;
+        font-size: 10px;
+    }
+    .slip h4 { letter-spacing: 0; }
+    .order-box {
+        height: auto;
+        background: none;
+        display: block;
+    }
+    .no, .total .amount {
+        font-family: 'Courier New', monospace;
+        font-size: 20px;
+        font-weight: 700;
+        color: #000;
+    }
+    .line {
+        padding: 3px 0;
+        border: 0;
+        border-bottom: 1px dashed #000;
+        border-radius: 0;
+    }
+    .price { color: #000; }
+    .total {
+        padding-top: 6px;
+        border-top: 1px dashed #000;
+        font-size: 11px;
+        color: #000;
+    }
+    .eta {
+        padding: 0;
+        background: none;
+        text-align: left;
+        color: #000;
+    }
+    .eta b { color: #000; }
+    .actions { display: none; }
+}

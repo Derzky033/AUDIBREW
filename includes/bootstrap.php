@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
@@ -50,24 +51,48 @@ function db(): PDO
             "mysql:host={$c['db_host']};dbname={$c['db_name']};charset=utf8mb4",
             $c['db_user'],
             $c['db_pass'],
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]
+            [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES => false,
+            ]
         );
     }
+
     return $pdo;
 }
 
-function e(?string $v): string { return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
-function money(float|string $v): string { return '₱' . number_format((float) $v, 2); }
-function url(string $path = ''): string { return $GLOBALS['cfg']['base_url'] . '/' . ltrim($path, '/'); }
-function redirect(string $path): never { header('Location: ' . url($path)); exit; }
+function e(?string $v): string
+{
+    return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function money(float|string $v): string
+{
+    return '₱' . number_format((float) $v, 2);
+}
+
+function url(string $path = ''): string
+{
+    return $GLOBALS['cfg']['base_url'] . '/' . ltrim($path, '/');
+}
+
+function redirect(string $path): never
+{
+    header('Location: ' . url($path));
+    exit;
+}
+
 function flash(?string $m = null): ?string
 {
     if ($m !== null) {
         $_SESSION['flash'] = $m;
+
         return null;
     }
     $f = $_SESSION['flash'] ?? null;
     unset($_SESSION['flash']);
+
     return $f;
 }
 
@@ -77,7 +102,12 @@ function current_user(): ?array
     if ($u === false) {
         $u = null;
         if (!empty($_SESSION['uid'])) {
-            $st = db()->prepare('SELECT u.id, u.username, u.role_id, u.must_change_password, r.name AS role FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND u.is_active = 1');
+            $st = db()->prepare(
+                'SELECT u.id, u.username, u.full_name, u.contact_no, u.avatar, u.role_id,
+                        u.must_change_password, r.name AS role
+                 FROM users u JOIN roles r ON r.id = u.role_id
+                 WHERE u.id = ? AND u.is_active = 1'
+            );
             $st->execute([$_SESSION['uid']]);
             $u = $st->fetch() ?: null;
             if (!$u) {
@@ -85,7 +115,41 @@ function current_user(): ?array
             }
         }
     }
+
     return $u;
+}
+
+function display_name(array $user): string
+{
+    $name = trim((string) ($user['full_name'] ?? ''));
+
+    return $name !== '' ? $name : (string) ($user['username'] ?? '');
+}
+
+function role_label(string $role): string
+{
+    return ['admin' => 'Admin', 'cashier' => 'Cashier', 'kitchen' => 'Kitchen'][$role] ?? $role;
+}
+
+function avatar_html(?string $file, string $name, string $class = 'avatar'): string
+{
+    if ($file) {
+        return '<img class="' . e($class) . '" src="' . e(url('uploads/avatars/' . basename($file))) . '" alt="">';
+    }
+    $initial = mb_strtoupper(mb_substr($name !== '' ? $name : '?', 0, 1));
+
+    return '<span class="' . e($class) . '">' . e($initial) . '</span>';
+}
+
+function staff_on_duty(): array
+{
+    return db()->query(
+        "SELECT u.id, u.username, u.full_name, u.avatar, r.name AS role
+         FROM users u JOIN roles r ON r.id = u.role_id
+         WHERE u.is_active = 1 AND r.name IN ('cashier', 'kitchen')
+           AND u.last_login IS NOT NULL AND u.last_login >= NOW() - INTERVAL 12 HOUR
+         ORDER BY r.name, u.username"
+    )->fetchAll();
 }
 
 function can(string $perm): bool
@@ -100,6 +164,7 @@ function can(string $perm): bool
         $st->execute([$u['role_id']]);
         $set = $st->fetchAll(PDO::FETCH_COLUMN);
     }
+
     return in_array($perm, $set, true);
 }
 
@@ -107,7 +172,13 @@ function audit(string $action, string $detail = '', ?string $username = null): v
 {
     $u = current_user();
     db()->prepare('INSERT INTO audit_log(user_id, username, action, detail, ip, created_at) VALUES(?,?,?,?,?,NOW())')
-        ->execute([$u['id'] ?? null, mb_substr($username ?? ($u['username'] ?? ''), 0, 50), $action, mb_substr($detail, 0, 255), $_SERVER['REMOTE_ADDR'] ?? '']);
+        ->execute([
+            $u['id'] ?? null,
+            mb_substr($username ?? ($u['username'] ?? ''), 0, 50),
+            $action,
+            mb_substr($detail, 0, 255),
+            $_SERVER['REMOTE_ADDR'] ?? '',
+        ]);
 }
 
 function deny(string $detail): never
@@ -126,6 +197,7 @@ function require_login(): array
     if ($u['must_change_password'] && basename($_SERVER['SCRIPT_NAME']) !== 'account.php') {
         redirect('account.php');
     }
+
     return $u;
 }
 
@@ -135,6 +207,7 @@ function require_perm(string $perm): array
     if (!can($perm)) {
         deny($perm);
     }
+
     return $u;
 }
 
@@ -143,7 +216,10 @@ function valid_password(string $p): bool
     return strlen($p) >= 10 && preg_match('/[a-z]/', $p) && preg_match('/[A-Z]/', $p) && preg_match('/\d/', $p);
 }
 
-function csrf_token(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(16)); }
+function csrf_token(): string
+{
+    return $_SESSION['csrf'] ??= bin2hex(random_bytes(16));
+}
 
 function csrf_check(): void
 {
@@ -158,21 +234,9 @@ function csrf_field(): string
     return '<input type="hidden" name="csrf" value="' . csrf_token() . '">';
 }
 
-function nav_links(): array
-{
-    $admin = can('report.view') || can('product.manage') || can('inventory.manage')
-        || can('user.manage') || can('audit.view') || can('transaction.view');
-
-    return [
-        'Kiosk'   => ['', true],
-        'Cashier' => ['cashier/', can('order.view')],
-        'Kitchen' => ['kitchen/', can('kitchen.view')],
-        'Admin'   => ['admin/', $admin],
-    ];
-}
-
 function head(string $title, string $nav = ''): void
 {
+    $user = current_user();
     ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -180,23 +244,24 @@ function head(string $title, string $nav = ''): void
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title) ?> | Audibrew Café</title>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&amp;family=Quicksand:wght@400;500;700&amp;display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
     <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>">
 </head>
 <body>
 <header class="top">
     <a class="brand" href="<?= e(url()) ?>"><span class="mark">A</span><span>AUDI<b>BREW</b></span></a>
-    <nav>
-        <?php foreach (nav_links() as $label => [$path, $visible]): ?>
-            <?php if ($visible): ?>
-                <a href="<?= e(url($path)) ?>"<?= $nav === $label ? ' class="on"' : '' ?>><?= e($label) ?></a>
+    <nav class="tools">
+        <?php if ($user): ?>
+            <?php if ($user['role'] === 'admin'): ?>
+                <a href="<?= e(url('kitchen/')) ?>"<?= $nav === 'Kitchen' ? ' class="on"' : '' ?>>Kitchen</a>
             <?php endif; ?>
-        <?php endforeach; ?>
-        <?php if (current_user()): ?>
-            <a href="<?= e(url('account.php')) ?>">Account</a>
+            <a class="me" href="<?= e(url('account.php')) ?>">
+                <?= avatar_html($user['avatar'], display_name($user)) ?>
+                <span><?= e(display_name($user)) ?></span>
+            </a>
             <form method="post" action="<?= e(url('logout.php')) ?>">
                 <?= csrf_field() ?>
-                <button>Logout</button>
+                <button type="submit" data-confirm="Log out of Audibrew now?">Logout</button>
             </form>
         <?php else: ?>
             <a href="<?= e(url('login.php')) ?>">Staff login</a>

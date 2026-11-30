@@ -12,3 +12,7 @@ DirectoryIndex index.html index.php
     Header set Referrer-Policy "same-origin"
     Header set Permissions-Policy "camera=(), microphone=(), geolocation=()"
 </IfModule>
+<IfModule mod_php.c>
+    php_value upload_max_filesize 64M
+    php_value post_max_size 72M
+</IfModule>

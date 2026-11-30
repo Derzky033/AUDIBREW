@@ -1,0 +1,18 @@
+[
+    {
+        "id": "77b7542974a3",
+        "file": "85235e90ee272f6e8948071f.mp4",
+        "type": "video",
+        "mime": "video/mp4",
+        "active": true,
+        "created": "2026-12-01 03:24:27"
+    },
+    {
+        "id": "b2d1ef2893c3",
+        "file": "e73584c01c0b922077bd8230.jpg",
+        "type": "image",
+        "mime": "image/jpeg",
+        "active": true,
+        "created": "2026-12-01 03:24:27"
+    }
+]

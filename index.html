@@ -2,58 +2,66 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kiosk | Audibrew Café</title>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&amp;family=Quicksand:wght@400;500;700&amp;display=swap">
-    <link rel="stylesheet" href="assets/css/app.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Audibrew Café — Self-Service Kiosk</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="assets/css/kiosk.css">
 </head>
 <body>
-    <header class="top">
-        <a class="brand" href="./"><span class="mark">A</span><span>AUDI<b>BREW</b></span></a>
-        <nav>
-            <a class="on" href="./">Kiosk</a>
-            <a href="login.php">Staff login</a>
-        </nav>
-    </header>
 
-    <section class="hero" id="home">
-        <div class="hero-copy">
-            <p class="lead">Fresh coffee, milk tea, and frappe made to order at</p>
-            <h1 class="script">Audibrew Café</h1>
-            <p class="sub">Choose your drink, review your order, and pay cash at the cashier after you receive your order slip.</p>
-            <a class="btn ghost" href="#menu">Start your order</a>
-        </div>
-
-        <div class="stage" aria-hidden="true">
-            <img class="hero-img" id="heroImg" alt="" hidden>
-            <div id="cupArt">
-                <svg class="leaf" viewBox="0 0 200 260">
-                    <path d="M100 250C20 190 10 90 100 8c90 82 80 182 0 242Z" fill="none" stroke="#c4946a" stroke-width="1.5" opacity=".6"/>
-                    <path d="M100 250V12M100 70L55 45M100 110L45 80M100 150L48 118M100 70l45-25M100 110l55-30M100 150l52-32" stroke="#c4946a" stroke-width="1" opacity=".5" fill="none"/>
-                </svg>
-                <div class="cup">
-                    <div class="lid"></div>
-                    <div class="body">
-                        <div class="sleeve">
-                            <div class="badge"><span>AUDIBREW</span><small>COFFEE</small></div>
-                        </div>
+    <section class="landing" id="landing">
+        <div class="landing-inner">
+            <div class="landing-text">
+                <div class="brand-mark">
+                    <span class="mark">A</span>
+                    <h1>AUDI<span>BREW</span></h1>
+                </div>
+                <div class="rule"></div>
+                <p class="tagline">Freshly brewed coffee, milk tea frappe</p>
+                <p class="sub">Made to order, just for you.</p>
+                <button class="btn btn-lg" id="orderNowBtn" type="button">
+                    Order Now <span aria-hidden="true">&rarr;</span>
+                </button>
+                <p class="hint">Tap anywhere to start</p>
+            </div>
+            <div class="landing-visual">
+                <div class="slideshow" id="slideshow">
+                    <div class="slide-fallback">
+                        <span>AUDIBREW</span>
+                        <small>Coffee &middot; Milk Tea &middot; Frappe</small>
                     </div>
                 </div>
-                <i class="bean b1"></i><i class="bean b2"></i><i class="bean b3"></i><i class="bean b4"></i>
             </div>
         </div>
     </section>
 
-    <section class="wrap" id="menu">
-        <h2 class="script">Our Menu</h2>
-        <div class="tabs" id="tabs"></div>
-        <div class="grid" id="grid"></div>
+    <section class="kiosk" id="kioskScreen">
+       <header class="kiosk-header">
+             <div class="brand-sm">
+              <span class="mini-mark">A</span>
+              <span>AUDI<b>BREW</b></span>
+             </div>
+        </header>
+        <main class="kiosk-body">
+            <div class="menu-head">
+                <h2>Our Menu</h2>
+                <p>Pick your drink, customize, and we'll have it ready for you!</p>
+            </div>
+            <nav class="tabs" id="tabs"></nav>
+            <div class="grid" id="grid"></div>
+        </main>
+        <div class="idle-bar" id="idleBar">
+            <div class="idle-progress" id="idleProgress"></div>
+        </div>
     </section>
 
-    <button class="cart-fab" id="cartBtn">My Order <span id="cartCount">0</span></button>
+    <button class="cart-fab" id="cartBtn" type="button">
+        My Order <span class="cart-count" id="cartCount">0</span>
+    </button>
     <aside class="drawer" id="drawer" aria-label="My order"></aside>
     <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
 
-    <script src="assets/js/kiosk.js"></script>
+    <script src="assets/js/kiosk.js" defer></script>
 </body>
 </html>

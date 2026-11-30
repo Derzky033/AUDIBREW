@@ -69,4 +69,4 @@ foreach ($lines as [$v, $qty, $txt, $at]) {
 $pdo->commit();
 $times[] = time();
 $_SESSION['ord_times'] = array_values($times);
-echo json_encode(['id' => $oid, 'order_no' => $no]);
+echo json_encode(['id' => $oid, 'order_no' => $no, 'eta' => $eta, 'total' => $cents / 100]);

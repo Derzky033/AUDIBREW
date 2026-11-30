@@ -136,7 +136,7 @@ The seed data follows the Audibrew printed menu. The Beverages category is loade
 | Access denied (403) | The signed-in role does not have the required permission. An administrator can review permissions in **Admin → Users and roles**. |
 | Account locked | After five failed sign-in attempts the account is locked for five minutes. An administrator can reset the password. |
 | A server error message is shown | The details are recorded in `logs/app.log`. |
-| Image upload fails | Confirm that the file is a JPG, PNG, or WebP image not larger than 3 MB, and that `uploads/products/` is writable. |
+| Image upload fails | Confirm that the file is a JPG, PNG, or WebP image not larger than 50 MB, and that `uploads/products/` is writable. |
 | Upload size limit | Increase `upload_max_filesize` and `post_max_size` in `C:\xampp\php\php.ini`, then restart Apache. |
 
 ## Development Status

@@ -6,7 +6,7 @@ return [
     'db_name'      => 'audibrew',
     'db_user'      => 'root',
     'db_pass'      => '',
-    'base_url'     => '/audibrew',
+    'base_url'     => '/AudibrewFinal',
     'timezone'     => 'Asia/Manila',
     'session_idle' => 1800,
     'max_attempts' => 5,

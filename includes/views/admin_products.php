@@ -1,5 +1,6 @@
 <?php
-$categories = $pdo->query('SELECT * FROM categories ORDER BY sort')->fetchAll();
+
+$categories = $pdo->query('SELECT * FROM categories ORDER BY sort, name')->fetchAll();
 $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
 ?>
 <?php if ($edit !== null): ?>
@@ -15,7 +16,7 @@ $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
         $variants = $stmt->fetchAll();
     }
     ?>
-    <form method="post" enctype="multipart/form-data" class="panel">
+    <form method="post" enctype="multipart/form-data" class="panel form-card">
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="product_save">
         <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
@@ -44,7 +45,7 @@ $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
 
         <?php for ($i = 0; $i < 3; $i++): ?>
             <?php $variant = $variants[$i] ?? ['size' => '', 'price' => '']; ?>
-            <div class="inline price-row">
+            <div class="price-row">
                 <select name="size[]">
                     <option value="">Size</option>
                     <?php foreach (array_keys(SIZE_FACTORS) as $size): ?>
@@ -60,8 +61,10 @@ $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
             Visible on the kiosk
         </label>
 
-        <button class="btn">Save product</button>
-        <a class="btn ghost" href="?t=products">Cancel</a>
+        <div class="inline">
+            <button class="btn">Save product</button>
+            <a class="btn ghost" href="?t=products">Cancel</a>
+        </div>
     </form>
 <?php else: ?>
     <?php
@@ -73,7 +76,23 @@ $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
          ORDER BY c.sort, p.name"
     )->fetchAll();
     ?>
-    <p><a class="btn" href="?t=products&amp;edit=new">Add product</a></p>
+    <div class="grid-2">
+        <form method="post" class="panel form-card">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="category_add">
+            <h2>New category</h2>
+            <label>Category name
+                <input name="name" maxlength="80" required placeholder="e.g. Seasonal Drinks">
+            </label>
+            <button class="btn">Add category</button>
+        </form>
+
+        <div class="panel">
+            <h2>Add a product</h2>
+            <p class="muted">Choose a category, then add the sizes and prices. New categories appear in the list right away.</p>
+            <a class="btn" href="?t=products&amp;edit=new">Add product</a>
+        </div>
+    </div>
 
     <div class="panel tablewrap">
         <table>
@@ -89,14 +108,16 @@ $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
                     <td><?= e($product['category']) ?></td>
                     <td><?= e($product['prices'] ?? 'Set price') ?></td>
                     <td><?= $product['is_active'] ? 'Visible' : 'Hidden' ?></td>
-                    <td class="inline">
-                        <a class="btn sm ghost" href="?t=products&amp;edit=<?= (int) $product['id'] ?>">Edit</a>
-                        <form method="post" data-confirm="Delete this product?">
-                            <?= csrf_field() ?>
-                            <input type="hidden" name="action" value="product_delete">
-                            <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
-                            <button class="btn sm bad">Delete</button>
-                        </form>
+                    <td>
+                        <div class="inline">
+                            <a class="btn sm ghost" href="?t=products&amp;edit=<?= (int) $product['id'] ?>">Edit</a>
+                            <form method="post" data-confirm="Delete this product?">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="product_delete">
+                                <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
+                                <button class="btn sm bad">Delete</button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
             <?php endforeach; ?>

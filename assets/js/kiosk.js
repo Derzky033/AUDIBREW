@@ -1,143 +1,495 @@
 (() => {
-  const $ = (s) => document.querySelector(s);
-  const peso = (n) => '₱' + Number(n).toFixed(2);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const API = window.API || 'api/order.php';
-  const SLIP = window.SLIP || 'slip.php';
-  const normalize = (list) => list.map((a) => ({ ...a, price: Number(a.price) }));
-  let MENU = window.MENU || [];
-  let ADDONS = normalize(window.ADDONS || []);
-  let cat = '';
-  let cart = [];
+    const $ = (sel) => document.querySelector(sel);
+    const peso = (n) => '₱' + Number(n).toFixed(2);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
 
-  const pic = (p) => (p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}">` : '<div class="cup-ph"></div>');
+    const MENU_URL = 'api/menu.php';
+    const MEDIA_URL = 'api/landing.php';
+    const ORDER_URL = 'api/order.php';
+    const SLIP_URL = 'slip.php';
+    const IDLE_MS = 30000;
+    const WARN_MS = 10000;
+    const IMAGE_MS = 6000;
 
-  function renderGrid() {
-    $('#grid').innerHTML = MENU.filter((p) => !cat || p.category === cat).map((p) => `
-      <div class="card ${p.available ? '' : 'out'}" data-id="${p.id}">
-        <div class="pic">${pic(p)}</div>
-        <h3>${esc(p.name)}</h3>
-        <div class="from">${p.available ? (p.variants.length > 1 ? 'From ' : '') + peso(p.variants[0].price) : 'Unavailable'}</div>
-      </div>`).join('');
-  }
+    const landing = $('#landing');
+    const kiosk = $('#kioskScreen');
+    const cartBtn = $('#cartBtn');
+    const drawer = $('#drawer');
+    const modal = $('#modal');
+    const grid = $('#grid');
+    const tabs = $('#tabs');
+    const idleBar = $('#idleBar');
+    const idleProgress = $('#idleProgress');
+    const slideshow = $('#slideshow');
 
-  function tilt(e) {
-    const c = e.target.closest('.card');
-    document.querySelectorAll('.card').forEach((x) => { if (x !== c) x.style.transform = ''; });
-    if (!c || c.classList.contains('out')) return;
-    const b = c.getBoundingClientRect();
-    const x = (e.clientX - b.left) / b.width - 0.5;
-    const y = (e.clientY - b.top) / b.height - 0.5;
-    c.style.transform = `perspective(900px) rotateY(${x * 18}deg) rotateX(${-y * 18}deg) scale(1.03)`;
-  }
+    let MENU = [];
+    let ADDONS = [];
+    let cat = '';
+    let cart = [];
+    let idleStart = 0;
+    let idleTimer = null;
 
-  function openProduct(id) {
-    const p = MENU.find((m) => m.id === id);
-    $('#modal').innerHTML = `<form class="box" id="pf">
-      <div class="pic" style="display:grid;place-items:center;height:130px">${pic(p)}</div>
-      <h2 class="script" style="font-size:42px;text-align:center">${esc(p.name)}</h2>
-      <strong>Size</strong><div class="choice">${p.variants.map((v, i) => `<label><input type="radio" name="v" value="${v.id}" ${i === 0 ? 'checked' : ''}>${esc(v.size)} ${peso(v.price)}</label>`).join('')}</div>
-      <strong>Add-ons</strong><div class="choice">${ADDONS.map((a) => `<label><input type="checkbox" name="a" value="${a.id}">${esc(a.name)} +${peso(a.price)}</label>`).join('')}</div>
-      <div class="inline" style="justify-content:space-between"><span class="qty"><button type="button" data-d="-1">−</button><b id="q">1</b><button type="button" data-d="1">+</button></span><button class="btn">Add to order</button></div>
-      <p style="text-align:center"><a href="#" id="cl" style="color:var(--mute)">Cancel</a></p></form>`;
-    $('#modal').classList.add('on');
-    let q = 1;
-    const f = $('#pf');
-    f.addEventListener('click', (e) => {
-      const d = e.target.dataset.d;
-      if (d) { q = Math.min(20, Math.max(1, q + Number(d))); $('#q').textContent = q; }
+    let slides = [];
+    let slideIdx = 0;
+    let slideTimer = null;
+    let landingActive = true;
+    let soundOn = false;
+
+    function buildLanding(items) {
+        if (!items.length) return;
+        slideshow.innerHTML = '';
+        slides = items.map((m) => {
+            const fig = document.createElement('figure');
+            fig.className = 'slide';
+            const el = document.createElement(m.type === 'video' ? 'video' : 'img');
+            el.src = m.src;
+            if (m.type === 'video') {
+                el.playsInline = true;
+                el.preload = 'auto';
+                el.muted = true;
+                el.addEventListener('ended', () => {
+                    if (slides[slideIdx] && slides[slideIdx].el === el) nextSlide();
+                });
+            } else {
+                el.alt = '';
+            }
+            el.addEventListener('error', () => {
+                if (slides[slideIdx] && slides[slideIdx].el === el) {
+                    clearTimeout(slideTimer);
+                    slideTimer = setTimeout(nextSlide, 800);
+                }
+            });
+            fig.appendChild(el);
+            slideshow.appendChild(fig);
+            return { fig, el, video: m.type === 'video' };
+        });
+
+        if (slides.length > 1) {
+            const dots = document.createElement('div');
+            dots.className = 'dots';
+            slides.forEach(() => dots.appendChild(document.createElement('i')));
+            slideshow.appendChild(dots);
+        }
+        showSlide(0);
+    }
+
+    function showSlide(i) {
+        clearTimeout(slideTimer);
+        slideIdx = i;
+        slides.forEach((s, k) => {
+            s.fig.classList.toggle('on', k === i);
+            if (s.video && k !== i) {
+                s.el.pause();
+                s.el.currentTime = 0;
+            }
+        });
+        document.querySelectorAll('#slideshow .dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+
+        if (!landingActive || !slides.length) return;
+        const cur = slides[i];
+        if (cur.video) {
+            cur.el.currentTime = 0;
+            cur.el.muted = !soundOn;
+            const p = cur.el.play();
+            if (p) p.catch(() => {});
+        } else {
+            slideTimer = setTimeout(nextSlide, IMAGE_MS);
+        }
+    }
+
+    function nextSlide() {
+        if (!slides.length) return;
+        showSlide((slideIdx + 1) % slides.length);
+    }
+
+    function unlockSound() {
+        soundOn = true;
+        const cur = slides[slideIdx];
+        if (cur && cur.video) {
+            cur.el.muted = false;
+            const p = cur.el.play();
+            if (p) p.catch(() => {});
+        }
+    }
+
+    function pauseLanding() {
+        landingActive = false;
+        clearTimeout(slideTimer);
+        slides.forEach((s) => { if (s.video) s.el.pause(); });
+    }
+
+    function resumeLanding() {
+        landingActive = true;
+        if (slides.length) showSlide(slideIdx);
+    }
+
+    async function loadLanding() {
+        try {
+            const res = await fetch(MEDIA_URL, { cache: 'no-store' });
+            if (!res.ok) return;
+            const data = await res.json();
+            buildLanding(data.items || []);
+        } catch {
+        }
+    }
+
+    function showKiosk() {
+        pauseLanding();
+        landing.classList.add('is-hidden');
+        kiosk.classList.add('active');
+        cartBtn.classList.add('visible');
+        resetIdle();
+    }
+
+    function showLanding() {
+        stopIdle();
+        cart = [];
+        renderCart();
+        drawer.classList.remove('on');
+        closeModal();
+        idleBar.classList.remove('active');
+        kiosk.classList.remove('active');
+        cartBtn.classList.remove('visible');
+        landing.classList.remove('is-hidden');
+        cat = '';
+        buildTabs();
+        renderGrid();
+        resumeLanding();
+    }
+
+    function resetIdle() {
+        if (!kiosk.classList.contains('active')) return;
+        idleStart = Date.now();
+        idleBar.classList.remove('active');
+        idleProgress.style.transform = 'scaleX(1)';
+        if (!idleTimer) idleTimer = setInterval(tickIdle, 200);
+    }
+
+    function tickIdle() {
+        const remaining = IDLE_MS - (Date.now() - idleStart);
+        if (remaining <= 0) {
+            showLanding();
+            return;
+        }
+        if (remaining <= WARN_MS) {
+            idleBar.classList.add('active');
+            idleProgress.style.transform = `scaleX(${remaining / WARN_MS})`;
+        }
+    }
+
+    function stopIdle() {
+        clearInterval(idleTimer);
+        idleTimer = null;
+    }
+
+    ['mousemove', 'mousedown', 'touchstart', 'touchmove', 'keydown', 'scroll', 'click']
+        .forEach((evt) => document.addEventListener(evt, resetIdle, { passive: true }));
+
+    $('#orderNowBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        unlockSound();
+        showKiosk();
     });
-    $('#cl').onclick = (e) => { e.preventDefault(); closeModal(); };
-    f.onsubmit = (e) => {
-      e.preventDefault();
-      const vid = Number(f.querySelector('[name=v]:checked').value);
-      const v = p.variants.find((x) => x.id === vid);
-      const ad = [...f.querySelectorAll('[name=a]:checked')].map((c) => ADDONS.find((a) => a.id === Number(c.value)));
-      cart.push({ name: p.name, size: v.size, variant_id: vid, price: v.price + ad.reduce((s, a) => s + Number(a.price), 0), addons: ad, qty: q });
-      closeModal(); renderCart();
-    };
-  }
-  const closeModal = () => $('#modal').classList.remove('on');
+    landing.addEventListener('click', () => {
+        unlockSound();
+        showKiosk();
+    });
 
-  function renderCart() {
-    const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-    $('#cartCount').textContent = cart.reduce((s, i) => s + i.qty, 0);
-    $('#drawer').innerHTML = `<h2 class="script">My Order</h2><div class="items">${cart.length ? cart.map((i, k) => `
-      <div class="crow"><div><b>${esc(i.name)}</b> (${esc(i.size)})<small>${i.addons.map((a) => esc(a.name)).join(', ')}</small>
-      <span class="qty"><button data-k="${k}" data-d="-1">−</button>${i.qty}<button data-k="${k}" data-d="1">+</button></span></div><div>${peso(i.price * i.qty)}</div></div>`).join('') : '<p>Your order is empty.</p>'}</div>
-      <h3 class="inline" style="justify-content:space-between"><span>Total</span><span>${peso(total)}</span></h3>
-      <p style="color:var(--mute);font-size:13px">Payment is cash only at the cashier.</p>
-      <button class="btn" id="confirm" ${cart.length ? '' : 'disabled'}>Confirm order</button>
-      <button class="btn ghost" id="close" style="margin-top:8px">Close</button>`;
-  }
+    const pic = (p) => (p.image
+        ? `<img src="${esc(p.image)}" alt="${esc(p.name)}">`
+        : '<div class="cup-ph"></div>');
 
-  async function confirmOrder() {
-    const btn = $('#confirm');
-    btn.disabled = true;
-    try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: cart.map((i) => ({ variant_id: i.variant_id, qty: i.qty, addons: i.addons.map((a) => a.id) })) }) });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'The order could not be placed.');
-      location.href = `${SLIP}?id=${d.id}&print=1`;
-    } catch (err) { alert(err.message); btn.disabled = false; }
-  }
-
-  $('#grid').addEventListener('click', (e) => {
-    const c = e.target.closest('.card');
-    if (c && !c.classList.contains('out')) openProduct(Number(c.dataset.id));
-  });
-  $('#grid').addEventListener('mousemove', tilt);
-  $('#grid').addEventListener('mouseleave', () => document.querySelectorAll('.card').forEach((x) => (x.style.transform = '')));
-  $('#tabs').addEventListener('click', (e) => {
-    if (e.target.tagName !== 'BUTTON') return;
-    cat = e.target.dataset.cat;
-    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b === e.target));
-    renderGrid();
-  });
-  $('#cartBtn').onclick = () => $('#drawer').classList.toggle('on');
-  $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
-  $('#drawer').addEventListener('click', (e) => {
-    if (e.target.id === 'close') return $('#drawer').classList.remove('on');
-    if (e.target.id === 'confirm') return confirmOrder();
-    if (e.target.dataset.k !== undefined) {
-      const i = cart[Number(e.target.dataset.k)];
-      i.qty += Number(e.target.dataset.d);
-      if (i.qty < 1) cart.splice(Number(e.target.dataset.k), 1);
-      renderCart();
+    function buildTabs() {
+        const categories = [...new Set(MENU.map((p) => p.category))];
+        tabs.innerHTML = ['', ...categories].map((c) =>
+            `<button type="button" class="${c === cat ? 'on' : ''}" data-cat="${esc(c)}">${c ? esc(c) : 'All'}</button>`
+        ).join('');
     }
-  });
-  function showHero(src) {
-    if (!src) return;
-    const img = $('#heroImg');
-    img.src = src;
-    img.hidden = false;
-    $('#cupArt').hidden = true;
-  }
 
-  function buildTabs() {
-    const categories = [...new Set(MENU.map((p) => p.category))];
-    $('#tabs').innerHTML = ['', ...categories].map((c, i) =>
-      `<button class="${i === 0 ? 'on' : ''}" data-cat="${esc(c)}">${c ? esc(c) : 'All'}</button>`).join('');
-  }
-
-  async function load() {
-    if (!window.MENU) {
-      try {
-        const response = await fetch('api/menu.php', { cache: 'no-store' });
-        if (!response.ok) throw new Error('Request failed');
-        const data = await response.json();
-        MENU = data.menu;
-        ADDONS = normalize(data.addons);
-        showHero(data.hero);
-      } catch (error) {
-        $('#grid').innerHTML = '<p>The menu could not be loaded. Please inform the staff.</p>';
-        return;
-      }
+    function renderGrid() {
+        const list = MENU.filter((p) => !cat || p.category === cat);
+        grid.innerHTML = list.length
+            ? list.map((p) => {
+                const first = p.variants && p.variants[0];
+                const multi = p.variants && p.variants.length > 1;
+                const price = p.available && first ? (multi ? 'From ' : '') + peso(first.price) : 'Unavailable';
+                return `
+                    <article class="card${p.available ? '' : ' out'}" data-id="${p.id}">
+                        <div class="pic">${pic(p)}</div>
+                        <h3>${esc(p.name)}</h3>
+                        <div class="from">${price}</div>
+                    </article>`;
+            }).join('')
+            : '<p class="empty">No items in this category.</p>';
     }
-    buildTabs();
-    renderGrid();
-  }
 
-  renderCart();
-  load();
+    function openProduct(id) {
+        const p = MENU.find((m) => m.id === id);
+        if (!p) return;
+
+        modal.innerHTML = `
+            <form class="box" id="productForm">
+                <div class="pic">${pic(p)}</div>
+                <h2>${esc(p.name)}</h2>
+                <h4>Size</h4>
+                <div class="choice">${p.variants.map((v, i) => `
+                    <label>
+                        <input type="radio" name="variant" value="${v.id}" ${i === 0 ? 'checked' : ''}>
+                        ${esc(v.size)} <span>${peso(v.price)}</span>
+                    </label>`).join('')}
+                </div>
+                <h4>Add-ons</h4>
+                <div class="choice">${ADDONS.length ? ADDONS.map((a) => `
+                    <label>
+                        <input type="checkbox" name="addon" value="${a.id}">
+                        ${esc(a.name)} <span>+${peso(a.price)}</span>
+                    </label>`).join('') : '<p class="note">No add-ons available.</p>'}
+                </div>
+                <div class="add-row">
+                    <div class="qty">
+                        <button type="button" data-step="-1">−</button>
+                        <b id="qtyVal">1</b>
+                        <button type="button" data-step="1">+</button>
+                    </div>
+                    <button class="btn" type="submit">Add to order</button>
+                </div>
+                <button class="cancel" type="button" id="cancelProduct">Cancel</button>
+            </form>`;
+        modal.classList.add('on');
+
+        let qty = 1;
+        const form = $('#productForm');
+
+        form.addEventListener('click', (e) => {
+            const step = e.target.dataset.step;
+            if (!step) return;
+            qty = Math.min(20, Math.max(1, qty + Number(step)));
+            $('#qtyVal').textContent = qty;
+        });
+
+        $('#cancelProduct').addEventListener('click', closeModal);
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const variantId = Number(form.querySelector('[name=variant]:checked').value);
+            const variant = p.variants.find((v) => v.id === variantId);
+            const addons = [...form.querySelectorAll('[name=addon]:checked')]
+                .map((c) => ADDONS.find((a) => a.id === Number(c.value)))
+                .filter(Boolean);
+            const unit = variant.price + addons.reduce((sum, a) => sum + a.price, 0);
+
+            cart.push({
+                name: p.name,
+                size: variant.size,
+                variant_id: variantId,
+                price: unit,
+                addons,
+                qty,
+            });
+            closeModal();
+            renderCart();
+            resetIdle();
+        });
+    }
+
+    function closeModal() {
+        modal.classList.remove('on');
+    }
+
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal && !modal.querySelector('.receipt')) closeModal();
+    });
+
+    function renderCart() {
+        const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+        const count = cart.reduce((sum, i) => sum + i.qty, 0);
+        $('#cartCount').textContent = count;
+
+        const rows = cart.map((i, k) => `
+            <div class="crow">
+                <div>
+                    <b>${esc(i.name)}</b> (${esc(i.size)})
+                    ${i.addons.length ? `<small>${i.addons.map((a) => esc(a.name)).join(', ')}</small>` : ''}
+                    <div class="qty">
+                        <button type="button" data-k="${k}" data-d="-1">−</button>
+                        <b>${i.qty}</b>
+                        <button type="button" data-k="${k}" data-d="1">+</button>
+                    </div>
+                </div>
+                <div>${peso(i.price * i.qty)}</div>
+            </div>`).join('');
+
+        drawer.innerHTML = `
+            <h2>My Order</h2>
+            <div class="items">${rows || '<p class="note">Your order is empty.</p>'}</div>
+            <div class="total"><span>Total</span><span>${peso(total)}</span></div>
+            <p class="note">Payment is cash only at the cashier.</p>
+            <button class="btn btn-block" id="confirmOrder" type="button" ${cart.length ? '' : 'disabled'}>Confirm order</button>
+            <button class="btn btn-ghost btn-block" id="closeDrawer" type="button">Close</button>`;
+    }
+
+    drawer.addEventListener('click', (e) => {
+        const t = e.target;
+        if (t.id === 'closeDrawer') {
+            drawer.classList.remove('on');
+            return;
+        }
+        if (t.id === 'confirmOrder') {
+            openReceipt();
+            return;
+        }
+        if (t.dataset.k !== undefined) {
+            const k = Number(t.dataset.k);
+            cart[k].qty += Number(t.dataset.d);
+            if (cart[k].qty < 1) cart.splice(k, 1);
+            renderCart();
+        }
+    });
+
+    cartBtn.addEventListener('click', () => drawer.classList.toggle('on'));
+
+    function openReceipt() {
+        if (!cart.length) return;
+        const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+        const rows = cart.map((i) => `
+            <div class="crow">
+                <div>
+                    <b>${esc(i.name)}</b> (${esc(i.size)})
+                    ${i.addons.length ? `<small>+ ${i.addons.map((a) => esc(a.name)).join(', ')}</small>` : ''}
+                    <small>${i.qty} x ${peso(i.price)}</small>
+                </div>
+                <div>${peso(i.price * i.qty)}</div>
+            </div>`).join('');
+
+        modal.innerHTML = `
+            <div class="box">
+                <h2>Confirm Order</h2>
+                <h4>Your order</h4>
+                <div>${rows}</div>
+                <div class="total"><span>Total</span><span>${peso(total)}</span></div>
+                <div class="choice">
+                    <label>
+                        <input type="checkbox" id="agreeCash">
+                        I understand that I will pay in cash at the cashier.
+                    </label>
+                </div>
+                <p class="note">Show your slip to the cashier after placing the order.</p>
+                <div class="add-row">
+                    <button class="btn btn-ghost" type="button" id="backReceipt">Back</button>
+                    <button class="btn" type="button" id="placeOrder" disabled>Place order</button>
+                </div>
+            </div>`;
+        modal.classList.add('on');
+
+        const agree = $('#agreeCash');
+        const place = $('#placeOrder');
+        agree.addEventListener('change', () => {
+            place.disabled = !agree.checked;
+        });
+        $('#backReceipt').addEventListener('click', closeModal);
+        place.addEventListener('click', () => placeOrder(place));
+    }
+
+       async function placeOrder(btn) {
+        btn.disabled = true;
+        try {
+            const res = await fetch(ORDER_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    items: cart.map((i) => ({
+                        variant_id: i.variant_id,
+                        qty: i.qty,
+                        addons: i.addons.map((a) => a.id),
+                    })),
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'The order could not be placed.');
+            showSlip(data);
+        } catch (err) {
+            alert(err.message);
+            btn.disabled = false;
+        }
+    }
+
+    function showSlip(data) {
+        const rows = cart.map((i) => `
+            <div class="crow">
+                <div>
+                    <b>${esc(i.name)}</b> (${esc(i.size)})
+                    ${i.addons.length ? `<small>+ ${i.addons.map((a) => esc(a.name)).join(', ')}</small>` : ''}
+                    <small>${i.qty} x ${peso(i.price)}</small>
+                </div>
+                <div>${peso(i.price * i.qty)}</div>
+            </div>`).join('');
+        const when = new Date().toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
+
+        modal.innerHTML = `
+            <div class="box receipt">
+                <h2>Audibrew Café</h2>
+                <p class="note center">San Antonio, San Pedro, Laguna</p>
+                <h4>Order number</h4>
+                <div class="order-no">${esc(data.order_no)}</div>
+                <p class="note center">${esc(when)}</p>
+                <h4>Your order</h4>
+                <div>${rows}</div>
+                <div class="total"><span>Total</span><span>${peso(data.total)}</span></div>
+                <p class="eta">Estimated waiting time: <b>${Number(data.eta)} minutes</b></p>
+                <p class="note center">Please pay in cash at the cashier.</p>
+                <div class="add-row no-print">
+                    <button class="btn btn-ghost" type="button" id="printSlip">Print slip</button>
+                    <button class="btn" type="button" id="newOrder">New order</button>
+                </div>
+            </div>`;
+        modal.classList.add('on');
+
+        $('#printSlip').addEventListener('click', () => window.print());
+        $('#newOrder').addEventListener('click', resetOrder);
+        setTimeout(() => window.print(), 300);
+    }
+
+    function resetOrder() {
+        cart = [];
+        renderCart();
+        closeModal();
+        drawer.classList.remove('on');
+        resetIdle();
+    }
+
+    grid.addEventListener('click', (e) => {
+        const card = e.target.closest('.card');
+        if (card && !card.classList.contains('out')) openProduct(Number(card.dataset.id));
+    });
+
+    tabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-cat]');
+        if (!btn) return;
+        cat = btn.dataset.cat;
+        buildTabs();
+        renderGrid();
+    });
+
+    async function loadMenu() {
+        try {
+            const res = await fetch(MENU_URL, { cache: 'no-store' });
+            if (!res.ok) throw new Error('Request failed');
+            const data = await res.json();
+
+            MENU = data.menu || [];
+            MENU.forEach((p) => (p.variants || []).forEach((v) => { v.price = Number(v.price); }));
+            ADDONS = (data.addons || []).map((a) => ({ ...a, price: Number(a.price) }));
+
+            buildTabs();
+            renderGrid();
+        } catch (err) {
+            grid.innerHTML = '<p class="empty">The menu could not be loaded. Please inform the staff.</p>';
+        }
+    }
+
+    renderCart();
+    loadMenu();
+    loadLanding();
 })();
