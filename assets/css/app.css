@@ -463,3 +463,9 @@ input[type="checkbox"] { accent-color: var(--tan); }
     .stats > div { border: 1px solid #999; background: #fff; color: #000; }
     .stats > div b { color: #000; }
 }
+
+.search-input {
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 16px;
+}

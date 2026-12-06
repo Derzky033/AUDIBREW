@@ -12,7 +12,23 @@
         "file": "e73584c01c0b922077bd8230.jpg",
         "type": "image",
         "mime": "image/jpeg",
-        "active": true,
+        "active": false,
         "created": "2026-12-01 03:24:27"
+    },
+    {
+        "id": "ca14d260a184",
+        "file": "b808ea056d065070562f0178.mp4",
+        "type": "video",
+        "mime": "video/mp4",
+        "active": true,
+        "created": "2026-12-04 22:11:15"
+    },
+    {
+        "id": "a358a6e5919e",
+        "file": "ad3d2405a7175a1fbe713657.mp4",
+        "type": "video",
+        "mime": "video/mp4",
+        "active": true,
+        "created": "2026-12-04 22:12:06"
     }
 ]

@@ -2,10 +2,12 @@
 
 The current release covers the core operational workflow. This roadmap defines the work required to complete the system and the study.
 
+Live system: `http://localhost/AudibrewFinal/`
+
 ## Phase 1: Menu and Data Completion
 
-- [ ] Verify the printed menu against the database, including the product listed as "Nachos Overload".
-- [ ] Set the prices of the Beverages category and make the products visible.
+- [x] Verify the printed menu against the database (Frappe, Cheesecake Series, Frappe Premium, Milk Series, Coffee, Milktea, Milktea Premium, Side Snack, and the add-ons).
+- [ ] Set the prices of the Beverages category, then add the products and make them visible.
 - [ ] Upload an image for every product.
 - [ ] Define a recipe for every product, including side snacks and beverages.
 - [ ] Add-on management (create, edit, delete) in the Admin Dashboard.
@@ -13,6 +15,7 @@ The current release covers the core operational workflow. This roadmap defines t
 
 ## Phase 2: Inventory Management
 
+- [x] Ingredient search in the Admin Dashboard.
 - [ ] Recipe editor in the Admin Dashboard (ingredients and quantities per product).
 - [ ] Inventory movement log recording every deduction, restock, and adjustment with user and time.
 - [ ] Manual stock adjustment with a required reason (spoilage, correction, count).
@@ -35,17 +38,20 @@ The current release covers the core operational workflow. This roadmap defines t
 - [x] Password change function and forced change of the default credentials.
 - [x] Login attempt limiting and session timeout.
 - [x] Audit log for administrative and security events.
+- [x] Store logo upload and reset from Settings.
 - [ ] HTTPS configuration for the café network.
 - [ ] Multifactor authentication for administrator accounts.
 - [ ] Role and permission editor (the permission matrix is currently read-only).
 
 ## Phase 5: Order Workflow Enhancements
 
+- [x] Order number search in the Cashier Interface.
 - [ ] Order status page for customers showing the current preparation status by order number.
 - [ ] Automatic expiry of unpaid orders after a configured period.
 - [ ] Kitchen notification sound for new orders.
 - [ ] Real-time updates for the cashier and kitchen displays without full page reload.
 - [ ] Order search by date and status in the Cashier Interface.
+- [x] Live change and shortage display while entering cash received.
 
 ## Phase 6: Thermal Printer Integration
 
@@ -55,9 +61,10 @@ The current release covers the core operational workflow. This roadmap defines t
 
 ## Phase 7: Kiosk Experience
 
+- [x] Idle timeout that clears the order and returns to the home screen.
+- [x] Product search by name.
 - [ ] Touchscreen optimization and full-screen kiosk mode configuration.
-- [ ] Idle timeout that clears the order and returns to the home screen.
-- [ ] Product descriptions and a search function.
+- [ ] Product descriptions.
 - [ ] Accessibility review (contrast, focus order, text size).
 - [ ] Optional dine-in and take-out selection.
 
@@ -74,6 +81,9 @@ The current release covers the core operational workflow. This roadmap defines t
 - [ ] Installation on the café computer and kiosk device.
 - [ ] Automated daily database backup.
 - [ ] Static IP configuration for multi-device access on the café network.
+- [ ] Update `database/audibrew.sql` to include the columns and the `settings` table, so a fresh import needs no manual steps.
+- [ ] Landing page converted to `index.php` so the store logo appears on the home screen.
+- [ ] Remove development files (`reset_admin.php`) before deployment.
 - [ ] User manual and administrator manual.
 - [ ] Staff training session.
 
@@ -90,10 +100,11 @@ The current release covers the core operational workflow. This roadmap defines t
 
 | Area | Current Release | Remaining |
 |---|---|---|
-| Customer Kiosk | Ordering, sizes, add-ons, slip | Idle timeout, search, status page |
-| Cashier | Payment recording, void | Reconciliation, advanced search |
+| Customer Kiosk | Ordering, sizes, add-ons, slip, product search, idle timeout | Product descriptions, status page, accessibility review |
+| Cashier | Order search, payment recording, live change, void | Reconciliation, date and status search |
 | Kitchen | Status board | Sound alerts, real-time updates |
-| Admin | Products, inventory, transactions, users, roles, audit log | Recipes, add-ons, advanced reports |
+| Admin | Products, categories, inventory, transactions, users, roles, audit log | Recipes, add-ons, advanced reports |
+| Settings | Profile, password, store logo | Role editor |
 | Printing | Browser printing | Direct ESC/POS |
 | Security | RBAC, hashing, lockout, CSRF, CSP, audit log | HTTPS, multifactor authentication, permission editor |
 | Documentation | README, roadmap | Manuals, Chapters III to V |

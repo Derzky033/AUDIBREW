@@ -5,6 +5,7 @@ declare(strict_types=1);
 const SIZE_FACTORS = ['12oz' => 0.75, '16oz' => 1, '22oz' => 1.4, 'Regular' => 1];
 
 const ADMIN_ACTION_PERMISSIONS = [
+    'category_add'    => 'product.manage',
     'product_save'    => 'product.manage',
     'product_delete'  => 'product.manage',
     'ingredient_add'  => 'inventory.manage',
@@ -48,6 +49,25 @@ function other_active_admins(PDO $pdo, int $excludedUserId): int
     $stmt->execute([$excludedUserId]);
 
     return (int) $stmt->fetchColumn();
+}
+
+function add_category(PDO $pdo, string $name): string
+{
+    if ($name === '' || mb_strlen($name) > 80) {
+        admin_redirect('products', 'Enter a category name up to 80 characters.');
+    }
+
+    $exists = $pdo->prepare('SELECT COUNT(*) FROM categories WHERE name = ?');
+    $exists->execute([$name]);
+    if ((int) $exists->fetchColumn() > 0) {
+        admin_redirect('products', 'That category already exists.');
+    }
+
+    $sort = (int) $pdo->query('SELECT COALESCE(MAX(sort), 0) + 1 FROM categories')->fetchColumn();
+    $pdo->prepare('INSERT INTO categories (name, sort) VALUES (?, ?)')->execute([$name, $sort]);
+    audit('category.add', $name);
+
+    return 'Category added.';
 }
 
 function save_product(PDO $pdo, int $id, string $name): void
@@ -197,6 +217,9 @@ function handle_admin_post(PDO $pdo, array $me, string $tab): never
     $message = 'Saved.';
 
     switch ($action) {
+        case 'category_add':
+            $message = add_category($pdo, $name);
+            break;
         case 'product_save':
             save_product($pdo, $id, $name);
             break;

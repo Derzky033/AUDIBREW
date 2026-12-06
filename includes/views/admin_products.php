@@ -94,8 +94,9 @@ $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
         </div>
     </div>
 
+    <input type="search" class="search-input" data-search-table="products-table" placeholder="Search products by name, category, or price" autocomplete="off">
     <div class="panel tablewrap">
-        <table>
+        <table id="products-table">
             <tr><th>Image</th><th>Name</th><th>Category</th><th>Prices</th><th>Status</th><th>Actions</th></tr>
             <?php foreach ($products as $product): ?>
                 <tr>
@@ -123,4 +124,5 @@ $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
             <?php endforeach; ?>
         </table>
     </div>
+    <script src="<?= e(url('assets/js/admin.js')) ?>" defer></script>
 <?php endif; ?>

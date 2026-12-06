@@ -24,9 +24,21 @@
     const idleProgress = $('#idleProgress');
     const slideshow = $('#slideshow');
 
+    let search = $('#menuSearch');
+    if (!search) {
+        search = document.createElement('input');
+        search.id = 'menuSearch';
+        search.className = 'menu-search';
+        search.type = 'search';
+        search.placeholder = 'Search drinks and snacks';
+        search.autocomplete = 'off';
+        tabs.parentNode.insertBefore(search, tabs);
+    }
+
     let MENU = [];
     let ADDONS = [];
     let cat = '';
+    let query = '';
     let cart = [];
     let idleStart = 0;
     let idleTimer = null;
@@ -154,6 +166,8 @@
         cartBtn.classList.remove('visible');
         landing.classList.remove('is-hidden');
         cat = '';
+        query = '';
+        search.value = '';
         buildTabs();
         renderGrid();
         resumeLanding();
@@ -209,7 +223,10 @@
     }
 
     function renderGrid() {
-        const list = MENU.filter((p) => !cat || p.category === cat);
+        const term = query.trim().toLowerCase();
+        const list = MENU.filter((p) =>
+            (!cat || p.category === cat) && (!term || p.name.toLowerCase().includes(term))
+        );
         grid.innerHTML = list.length
             ? list.map((p) => {
                 const first = p.variants && p.variants[0];
@@ -222,7 +239,7 @@
                         <div class="from">${price}</div>
                     </article>`;
             }).join('')
-            : '<p class="empty">No items in this category.</p>';
+            : '<p class="empty">No items match your search.</p>';
     }
 
     function openProduct(id) {
@@ -298,7 +315,7 @@
         modal.classList.remove('on');
     }
 
-      modal.addEventListener('click', (e) => {
+    modal.addEventListener('click', (e) => {
         if (e.target === modal && !modal.querySelector('.receipt')) closeModal();
     });
 
@@ -392,7 +409,7 @@
         place.addEventListener('click', () => placeOrder(place));
     }
 
-       async function placeOrder(btn) {
+    async function placeOrder(btn) {
         btn.disabled = true;
         try {
             const res = await fetch(ORDER_URL, {
@@ -469,6 +486,11 @@
         if (!btn) return;
         cat = btn.dataset.cat;
         buildTabs();
+        renderGrid();
+    });
+
+    search.addEventListener('input', (e) => {
+        query = e.target.value;
         renderGrid();
     });
 

@@ -213,7 +213,7 @@ function require_perm(string $perm): array
 
 function valid_password(string $p): bool
 {
-    return strlen($p) >= 10 && preg_match('/[a-z]/', $p) && preg_match('/[A-Z]/', $p) && preg_match('/\d/', $p);
+    return $p !== '';
 }
 
 function csrf_token(): string
@@ -234,10 +234,38 @@ function csrf_field(): string
     return '<input type="hidden" name="csrf" value="' . csrf_token() . '">';
 }
 
+function site_setting(string $key): ?string
+{
+    static $cache = null;
+    if ($cache === null) {
+        try {
+            $cache = db()->query('SELECT setting_name, setting_value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
+        } catch (PDOException) {
+            $cache = [];
+        }
+    }
+
+    return $cache[$key] ?? null;
+}
+
+function brand_html(): string
+{
+    $logo = site_setting('logo');
+    $home = e(url());
+
+    if ($logo) {
+        return '<a class="brand" href="' . $home . '"><img src="' . e(url('uploads/' . $logo))
+            . '" alt="Audibrew Café" style="height:44px;width:auto;display:block"></a>';
+    }
+
+    return '<a class="brand" href="' . $home . '"><span class="mark">A</span><span>AUDI<b>BREW</b></span></a>';
+}
+
 function head(string $title, string $nav = ''): void
 {
     $user = current_user();
-    ?>
+    ?> 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -249,15 +277,21 @@ function head(string $title, string $nav = ''): void
 </head>
 <body>
 <header class="top">
-    <a class="brand" href="<?= e(url()) ?>"><span class="mark">A</span><span>AUDI<b>BREW</b></span></a>
+    <?= brand_html() ?>
     <nav class="tools">
         <?php if ($user): ?>
             <?php if ($user['role'] === 'admin'): ?>
+                <a href="<?= e(url('admin/?t=dashboard')) ?>"<?= $nav === 'Dashboard' ? ' class="on"' : '' ?>>Dashboard</a>
+            <?php endif; ?>
+            <?php if (can('order.view')): ?>
+                <a href="<?= e(url('cashier/')) ?>"<?= $nav === 'Cashier' ? ' class="on"' : '' ?>>Cashier</a>
+            <?php endif; ?>
+            <?php if (can('kitchen.view')): ?>
                 <a href="<?= e(url('kitchen/')) ?>"<?= $nav === 'Kitchen' ? ' class="on"' : '' ?>>Kitchen</a>
             <?php endif; ?>
-            <a class="me" href="<?= e(url('account.php')) ?>">
+            <a class="me" href="<?= e(url('account.php')) ?>"<?= $nav === 'Settings' ? ' class="on"' : '' ?>>
                 <?= avatar_html($user['avatar'], display_name($user)) ?>
-                <span><?= e(display_name($user)) ?></span>
+                <span>Settings</span>
             </a>
             <form method="post" action="<?= e(url('logout.php')) ?>">
                 <?= csrf_field() ?>

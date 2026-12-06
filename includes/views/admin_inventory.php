@@ -1,6 +1,7 @@
 <?php $ingredients = $pdo->query('SELECT * FROM ingredients ORDER BY name')->fetchAll(); ?>
+<input type="search" class="search-input" data-search-table="inventory-table" placeholder="Search ingredients" autocomplete="off">
 <div class="panel tablewrap">
-    <table>
+    <table id="inventory-table">
         <tr><th>Ingredient</th><th>Stock</th><th>Minimum</th><th>Status</th><th>Restock</th></tr>
         <?php foreach ($ingredients as $item): ?>
             <?php $isLow = $item['stock'] <= $item['min_stock']; ?>
@@ -41,3 +42,5 @@
     <label>Minimum level<input name="min_stock" type="number" step="0.01" min="0" required></label>
     <button class="btn">Add ingredient</button>
 </form>
+
+<script src="<?= e(url('assets/js/admin.js')) ?>" defer></script>

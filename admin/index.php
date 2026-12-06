@@ -55,7 +55,7 @@ if ($tab === 'transactions' && isset($_GET['export'])) {
 
 $message = flash();
 
-head('Admin', 'Admin');
+head('Dashboard', 'Dashboard');
 ?>
 <main class="wrap">
     <h1 class="script page-title">Admin</h1>
