@@ -248,23 +248,28 @@ function site_setting(string $key): ?string
     return $cache[$key] ?? null;
 }
 
-function brand_html(): string
+function brand_mark_html(int $height): string
 {
     $logo = site_setting('logo');
-    $home = e(url());
 
     if ($logo) {
-        return '<a class="brand" href="' . $home . '"><img src="' . e(url('uploads/' . $logo))
-            . '" alt="Audibrew Café" style="height:44px;width:auto;display:block"></a>';
+        return '<img class="custom-mark" src="' . e(url('uploads/' . $logo))
+            . '" alt="Audibrew Café" style="height:' . $height . 'px;width:auto;display:block">';
     }
 
-    return '<a class="brand" href="' . $home . '"><span class="mark">A</span><span>AUDI<b>BREW</b></span></a>';
+    return '<span class="mark">A</span>';
+}
+
+function brand_html(): string
+{
+    return '<a class="brand" href="' . e(url()) . '">' . brand_mark_html(44)
+        . '<span>AUDI<b>BREW</b></span></a>';
 }
 
 function head(string $title, string $nav = ''): void
 {
     $user = current_user();
-    ?> 
+    ?>
 
 <!DOCTYPE html>
 <html lang="en">

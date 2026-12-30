@@ -1,4 +1,9 @@
-<?php $ingredients = $pdo->query('SELECT * FROM ingredients ORDER BY name')->fetchAll(); ?>
+<?php
+$pdoConnection = $pdo ?? ($GLOBALS['pdo'] ?? null);
+$ingredients = isset($ingredients)
+    ? $ingredients
+    : ($pdoConnection ? $pdoConnection->query('SELECT * FROM ingredients ORDER BY name')->fetchAll() : []);
+?>
 <input type="search" class="search-input" data-search-table="inventory-table" placeholder="Search ingredients" autocomplete="off">
 <div class="panel tablewrap">
     <table id="inventory-table">

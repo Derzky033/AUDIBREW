@@ -193,14 +193,18 @@ input[type="checkbox"] { accent-color: var(--tan); }
     width: 100%;
     max-width: 220px;
     aspect-ratio: 1;
-    object-fit: cover;
+    object-fit: contain;
+    background: rgba(255, 255, 255, .04);
+    padding: 6px;
     border-radius: 14px;
     margin: 8px 0 14px;
 }
 .thumb {
     width: 56px;
     height: 56px;
-    object-fit: cover;
+    object-fit: contain;
+    background: rgba(255, 255, 255, .04);
+    padding: 3px;
     border-radius: 10px;
 }
 

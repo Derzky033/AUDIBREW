@@ -5,7 +5,6 @@ declare(strict_types=1);
 const SIZE_FACTORS = ['12oz' => 0.75, '16oz' => 1, '22oz' => 1.4, 'Regular' => 1];
 
 const ADMIN_ACTION_PERMISSIONS = [
-    'category_add'    => 'product.manage',
     'product_save'    => 'product.manage',
     'product_delete'  => 'product.manage',
     'ingredient_add'  => 'inventory.manage',
@@ -23,21 +22,66 @@ function admin_redirect(string $tab, string $message, string $extra = ''): never
     redirect('admin/?t=' . $tab . $extra);
 }
 
-function store_product_image(?array $file): ?string
+const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+const PRODUCT_IMAGE_TYPES = [
+    'image/jpeg' => 'jpg',
+    'image/png'  => 'png',
+    'image/webp' => 'webp',
+    'image/gif'  => 'gif',
+    'image/avif' => 'avif',
+];
+
+function store_product_image(?array $file): array
 {
-    if (!$file || $file['error'] !== UPLOAD_ERR_OK || $file['size'] > 3 * 1024 * 1024 || !@getimagesize($file['tmp_name'])) {
-        return null;
+    if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return ['name' => null, 'error' => null];
+    }
+
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        $reason = match ($file['error']) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'The product image exceeds the server upload limit.',
+            UPLOAD_ERR_PARTIAL => 'The product image upload was interrupted. Please try again.',
+            default => 'The product image could not be uploaded (error ' . (int) $file['error'] . ').',
+        };
+
+        return ['name' => null, 'error' => $reason];
+    }
+
+    if (!is_uploaded_file($file['tmp_name'])) {
+        return ['name' => null, 'error' => 'The uploaded product image could not be verified.'];
+    }
+
+    if ($file['size'] > PRODUCT_IMAGE_MAX_BYTES) {
+        return ['name' => null, 'error' => 'The product image must be 10 MB or smaller.'];
     }
 
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
-    $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$mime] ?? null;
+    $extension = PRODUCT_IMAGE_TYPES[$mime] ?? null;
     if ($extension === null) {
-        return null;
+        return [
+            'name' => null,
+            'error' => 'Unsupported image format (' . ($mime ?: 'unknown') . '). Use JPG, PNG, WebP, GIF, or AVIF.',
+        ];
+    }
+
+    $dir = APP_ROOT . '/uploads/products';
+    if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+        return ['name' => null, 'error' => 'The uploads/products folder could not be created.'];
     }
 
     $name = bin2hex(random_bytes(12)) . '.' . $extension;
+    if (!move_uploaded_file($file['tmp_name'], $dir . '/' . $name)) {
+        return ['name' => null, 'error' => 'Could not save the product image to uploads/products.'];
+    }
 
-    return move_uploaded_file($file['tmp_name'], APP_ROOT . '/uploads/products/' . $name) ? $name : null;
+    return ['name' => $name, 'error' => null];
+}
+
+function delete_product_image(?string $filename): void
+{
+    if ($filename) {
+        @unlink(APP_ROOT . '/uploads/products/' . basename($filename));
+    }
 }
 
 function other_active_admins(PDO $pdo, int $excludedUserId): int
@@ -49,25 +93,6 @@ function other_active_admins(PDO $pdo, int $excludedUserId): int
     $stmt->execute([$excludedUserId]);
 
     return (int) $stmt->fetchColumn();
-}
-
-function add_category(PDO $pdo, string $name): string
-{
-    if ($name === '' || mb_strlen($name) > 80) {
-        admin_redirect('products', 'Enter a category name up to 80 characters.');
-    }
-
-    $exists = $pdo->prepare('SELECT COUNT(*) FROM categories WHERE name = ?');
-    $exists->execute([$name]);
-    if ((int) $exists->fetchColumn() > 0) {
-        admin_redirect('products', 'That category already exists.');
-    }
-
-    $sort = (int) $pdo->query('SELECT COALESCE(MAX(sort), 0) + 1 FROM categories')->fetchColumn();
-    $pdo->prepare('INSERT INTO categories (name, sort) VALUES (?, ?)')->execute([$name, $sort]);
-    audit('category.add', $name);
-
-    return 'Category added.';
 }
 
 function save_product(PDO $pdo, int $id, string $name): void
@@ -90,13 +115,24 @@ function save_product(PDO $pdo, int $id, string $name): void
 
     $categoryId = (int) ($_POST['category_id'] ?? 0);
     $active = isset($_POST['is_active']) ? 1 : 0;
-    $image = store_product_image($_FILES['image'] ?? null);
+    $upload = store_product_image($_FILES['image'] ?? null);
+    if ($upload['error'] !== null) {
+        admin_redirect('products', $upload['error'], $id ? '&edit=' . $id : '&edit=new');
+    }
+    $image = $upload['name'];
 
     if ($id) {
+        $oldImage = null;
+        if ($image) {
+            $stmt = $pdo->prepare('SELECT image FROM products WHERE id = ?');
+            $stmt->execute([$id]);
+            $oldImage = $stmt->fetchColumn() ?: null;
+        }
         $pdo->prepare('UPDATE products SET category_id = ?, name = ?, is_active = ? WHERE id = ?')
             ->execute([$categoryId, $name, $active, $id]);
         if ($image) {
             $pdo->prepare('UPDATE products SET image = ? WHERE id = ?')->execute([$image, $id]);
+            delete_product_image($oldImage);
         }
     } else {
         $pdo->prepare('INSERT INTO products (category_id, name, image, is_active) VALUES (?, ?, ?, ?)')
@@ -217,14 +253,15 @@ function handle_admin_post(PDO $pdo, array $me, string $tab): never
     $message = 'Saved.';
 
     switch ($action) {
-        case 'category_add':
-            $message = add_category($pdo, $name);
-            break;
         case 'product_save':
             save_product($pdo, $id, $name);
             break;
         case 'product_delete':
+            $stmt = $pdo->prepare('SELECT image FROM products WHERE id = ?');
+            $stmt->execute([$id]);
+            $oldImage = $stmt->fetchColumn() ?: null;
             $pdo->prepare('DELETE FROM products WHERE id = ?')->execute([$id]);
+            delete_product_image($oldImage);
             audit('product.delete', 'id ' . $id);
             break;
         case 'ingredient_add':

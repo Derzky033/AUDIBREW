@@ -19,6 +19,7 @@ $st = $pdo->prepare(
      ORDER BY o.id DESC
      LIMIT 500"
 );
+
 $st->execute(['%' . $q . '%', $from, $from, $to, $to]);
 $orders = $st->fetchAll();
 

@@ -33,6 +33,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($tab === 'landing') {
         landing_handle_post();
     }
+    if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        flash('The uploaded file is larger than the server allows (post_max_size).');
+        redirect('admin/?t=' . $tab);
+    }
     handle_admin_post($pdo, $me, $tab);
 }
 

@@ -1,5 +1,6 @@
 <?php
 
+/** @var PDO $pdo */
 $categories = $pdo->query('SELECT * FROM categories ORDER BY sort, name')->fetchAll();
 $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
 ?>
@@ -36,8 +37,8 @@ $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
             </select>
         </label>
 
-        <label>Product image (JPG, PNG, or WebP, up to 3 MB)
-            <input type="file" name="image" accept="image/jpeg,image/png,image/webp">
+        <label>Product image (JPG, PNG, WebP, GIF, or AVIF, up to 10 MB)
+            <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,image/avif">
         </label>
         <?php if ($product['image']): ?>
             <img class="thumb-lg" src="<?= e(url('uploads/products/' . $product['image'])) ?>" alt="">
